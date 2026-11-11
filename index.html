@@ -22,6 +22,14 @@ h1{font-size:clamp(32px,7vw,60px);letter-spacing:.14em;margin:0 0 6px;font-weigh
 label{display:block;font-size:14px;color:var(--steel);margin:0 0 6px;letter-spacing:.04em}
 select,input[type=number]{width:100%;padding:10px;background:#08110e;color:var(--txt);border:1px solid rgba(45,255,156,.35);border-radius:2px;font:inherit;font-size:15px}
 select:focus,input:focus,button:focus-visible,.drop:focus-visible{outline:2px solid var(--rune);outline-offset:2px}
+.pri{border-color:rgba(212,194,122,.45)}
+.pri h4{margin:0 0 12px;font-size:14px;letter-spacing:.08em;color:#d4c27a;text-transform:uppercase}
+.pri .pr{display:flex;gap:10px;margin-bottom:8px}
+.pri .pr .pi{flex:1}
+.pi{width:100%;padding:10px;background:#08110e;color:var(--txt);border:1px solid rgba(45,255,156,.35);border-radius:2px;font:inherit;font-size:15px}
+.pi:focus{outline:2px solid var(--rune);outline-offset:2px}
+#priHint{margin-top:10px;font-size:13px;color:var(--steel)}
+#priHint.err{color:var(--blood)}
 .cb{position:relative}
 .cbl{position:absolute;left:0;right:0;top:calc(100% + 2px);max-height:260px;overflow-y:auto;background:#08110e;border:1px solid rgba(45,255,156,.55);z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.7)}
 .cbl div{padding:9px 10px;cursor:pointer;font-size:15px}
@@ -76,6 +84,13 @@ h3{margin:0 0 10px;font-size:16px;letter-spacing:.06em;font-weight:400;color:var
     </div>
   </div>
 
+  <div class="panel pri">
+    <h4>&#9733; Priority phone numbers &mdash; always inserted as the first rows in every output file</h4>
+    <div id="priList"></div>
+    <button class="mini" id="priAdd" style="margin-top:10px">+ Add another phone number</button>
+    <div id="priHint">Leave blank to skip &middot; CC is fixed at +91 &middot; You can also paste several numbers separated by commas or spaces &middot; Date, certificate and notes are taken from Batch 1</div>
+  </div>
+
   <div id="batches"></div>
   <button class="mini add" id="addB">+ Add another batch (different notes link)</button>
 
@@ -122,7 +137,7 @@ const LINKS={
  'https://link.be10x.in/AI-Tools-Claude-Side-Income-Notes':'https://link.be10x.in/wisprflow-ref',
  'https://link.be10x.in/be10X-AI-Tools-Claude-Side-Income-Notes':'https://link.be10x.in/wispr-ref',
  'https://link.be10x.in/Build-Side-Income-Workshop-Notes':'https://link.be10x.in/wisprflow4'};
-let batches=[],uid=0,merged=[],parts=[],dropNotes=false,hasLink=false;
+let batches=[],uid=0,merged=[],parts=[],dropNotes=false,hasLink=false,priMs=[],priPhones=[''];
 const NOTES_IDX=HEAD.indexOf('notes');
 const curHead=()=>{const h=dropNotes?HEAD.filter((_,i)=>i!=NOTES_IDX):HEAD.slice();if(hasLink)h.push('link');return h};
 const newBatch=()=>({id:++uid,cert:CERTS[0][1],notes:NOTES[0][1],reports:[],ready:0});
@@ -194,12 +209,46 @@ function fileBase(active){
   }).join('_');
   return (nm||'certificate').replace(/[\\/:*?"<>|]/g,'-').slice(0,150);
 }
+const HINT0=$('priHint').innerHTML;
+function getPriority(){
+  const h=$('priHint');h.className='';h.innerHTML=HINT0;
+  const ok=[],bad=[],add=t=>{const ph=normPhone(t);if(!ph)return false;if(!ok.includes(ph))ok.push(ph);return true};
+  for(const seg of priPhones.join(',').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)){
+    if(add(seg))continue;                       // whole segment, e.g. "+91 98765 43210"
+    for(const t of seg.split(/\s+/))if(!add(t))bad.push(t);   // otherwise numbers separated by spaces
+  }
+  if(bad.length){h.className='err';h.textContent='Skipped (not a valid 10-digit number): '+bad.join(', ')}
+  return ok;
+}
+function renderPri(focusLast){
+  const box=$('priList');box.innerHTML='';
+  priPhones.forEach((v,i)=>{
+    const d=document.createElement('div');d.className='pr';
+    const inp=document.createElement('input');inp.className='pi';inp.type='text';inp.inputMode='numeric';
+    inp.placeholder='e.g. 9876543210';inp.autocomplete='off';inp.value=v;inp.setAttribute('aria-label','Priority phone number '+(i+1));
+    inp.oninput=()=>{priPhones[i]=inp.value;update()};
+    d.appendChild(inp);
+    if(priPhones.length>1){
+      const x=document.createElement('button');x.className='mini x';x.textContent='Remove';
+      x.onclick=()=>{priPhones.splice(i,1);renderPri();update()};d.appendChild(x);
+    }
+    box.appendChild(d);
+    if(focusLast&&i==priPhones.length-1)inp.focus();
+  });
+}
+$('priAdd').onclick=()=>{priPhones.push('');renderPri(true)};
 function recompute(){
   const min=+$('min').value||30,seen=new Set();merged=[];
   const active=batches.filter(b=>b.reports.length);
   dropNotes=active.length>0&&active.every(b=>b.notes==='');
   hasLink=active.some(b=>LINKS[b.notes]);
   let people=0,short=0,nophone=0,dup=0,reps=0;
+  const pr=getPriority();priMs=[];
+  if(pr.length&&active.length){
+    const b0=active[0];
+    priMs=pr.map(ph=>({ph,date:b0.reports[0].date,cert:b0.cert,notes:b0.notes,link:LINKS[b0.notes]||''}));
+    pr.forEach(ph=>seen.add(ph));
+  }
   for(const b of batches){
     b.ready=0;
     for(const rp of b.reports){
@@ -215,9 +264,11 @@ function recompute(){
     }
   }
   const limit=Math.floor((+$('maxmb').value||2)*1e6);
-  const head=curHead().join(',')+'\r\n',hb=enc.encode(head).length;
+  const head=curHead().join(',')+'\r\n';
+  const pLine=priMs.map(m=>rowOf(m).map(esc).join(',')+'\r\n').join('');
+  const hb=enc.encode(head+pLine).length;
   parts=[];let cur=[],bytes=hb;
-  const flush=()=>{if(cur.length){parts.push({rows:cur.length,bytes,text:head+cur.join('')});cur=[];bytes=hb}};
+  const flush=()=>{if(cur.length){parts.push({rows:cur.length+priMs.length,bytes,text:head+pLine+cur.join('')});cur=[];bytes=hb}};
   for(const m of merged){
     const ln=rowOf(m).map(esc).join(',')+'\r\n',b=enc.encode(ln).length;
     if(bytes+b>limit&&cur.length)flush();
@@ -322,11 +373,12 @@ function update(){
    `<div class="st"><span>${merged.length}</span><em>Certificates ready</em></div>`+
    `<div class="st"><span>${batches.filter(b=>b.reports.length).length}</span><em>Batches merged</em></div>`+
    `<div class="st"><span>${parts.length}</span><em>Output file${parts.length==1?'':'s'}</em></div>`+
+   (priMs.length?`<div class="st"><span>&#9733; ${priMs.length}</span><em>Priority row${priMs.length>1?'s':''} in each file</em></div>`:'')+
    `<div class="st bad"><span>${s.short}</span><em>Under ${min} min</em></div>`+
    `<div class="st bad"><span>${s.nophone}</span><em>Blank / bad phone</em></div>`+
    `<div class="st bad"><span>${s.dup}</span><em>Duplicate phone</em></div>`;
   $('tbl').innerHTML='<tr>'+curHead().map(h=>`<th>${h}</th>`).join('')+'</tr>'+
-    merged.slice(0,8).map(m=>'<tr>'+rowOf(m).map(c=>`<td title="${c}">${c}</td>`).join('')+'</tr>').join('');
+    priMs.concat(merged).slice(0,8).map(m=>'<tr>'+rowOf(m).map(c=>`<td title="${c}">${c}</td>`).join('')+'</tr>').join('');
   $('outT').textContent=parts.length>1?`Output files (split to stay under ${$('maxmb').value} MB)`:'Output file';
   const ol=$('outL');ol.innerHTML='';
   parts.forEach(p=>{
@@ -366,7 +418,7 @@ function load(b,files){
   });
 }
 $('addB').onclick=()=>{batches.push(newBatch());renderBatches();update()};
-['min','maxmb'].forEach(i=>$(i).oninput=update);
+['min','maxmb'].forEach(i=>$(i).oninput=update);renderPri();
 batches.push(newBatch());renderBatches();update();
 
 /* =================== LIGHTWEIGHT CANVAS ENGINE ===================
