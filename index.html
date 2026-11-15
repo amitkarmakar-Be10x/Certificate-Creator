@@ -130,7 +130,7 @@ const NOTES=[
  ['Unlocking Claude','https://link.be10x.in/Advance-AI-Tools-Claude-Notes'],
  ['No Notes','']];
 const FAQ='https://link.be10x.in/AI-Tools-Workshop-Post-WS-FAQs';
-const HEAD=['Name','CountryCode','Phone','AllowBroadcast','AllowSMS','certlink','notes','datetime','brname','faqdoc','bonus'];
+const HEAD=['Name','CountryCode','Phone','AllowBroadcast','AllowSMS','certlink','notes','datetime','session','brname','faqdoc','bonus'];
 
 /* notes link -> extra "link" column value */
 const LINKS={
@@ -171,14 +171,27 @@ const ordinal=n=>{const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const fmtDate=m=>m?ordinal(+m[2])+' '+MONTHS[+m[1]-1]:'';
 
+/* session name = Zoom topic without its trailing date, e.g. "Workshop - 7th November" -> "Workshop" */
+const MON='(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const DAY='\\d{1,2}(?:st|nd|rd|th)?';
+const DATE_PART='(?:'+DAY+'\\s+'+MON+'|'+MON+'\\s+'+DAY+')(?:\\s*,?\\s*\\d{4})?';
+const RE_SEP=new RegExp('\\s*[-\u2013\u2014|:,@]\\s*'+DATE_PART+'\\s*$','i');
+const RE_PAR=new RegExp('\\s*[(\\[]\\s*'+DATE_PART+'\\s*[)\\]]\\s*$','i');
+const RE_END=new RegExp('\\s+'+DATE_PART+'\\s*$','i');
+function cleanSession(t){
+  t=String(t||'').trim();
+  for(const re of [RE_PAR,RE_SEP,RE_END]){const n=t.replace(re,'').trim();if(n!==t&&n){t=n;break}}
+  return t;
+}
 function parseReport(name,text){
   const all=parseCSV(text);
   const hi=all.findIndex(r=>r[0]=='Attended'&&r.includes('First Name'));
   if(hi<0)throw new Error(name+': not a Zoom attendee report.');
   const H=all[hi],ix=n=>H.indexOf(n);
   const iE=ix('Email'),iP=ix('Phone'),iT=ix('Time in Session (minutes)'),iN=ix('User Name (Original Name)'),iJ=ix('Join Time');
-  let date='';
+  let date='',session='';
   const ti=all.findIndex(r=>r.includes('Actual Start Time'));
+  if(ti>=0)session=cleanSession((all[ti+1]||[])[Math.max(0,all[ti].indexOf('Topic'))]);
   if(ti>=0)date=fmtDate(((all[ti+1]||[])[all[ti].indexOf('Actual Start Time')]||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/));
   if(!date&&all[hi+1])date=fmtDate((all[hi+1][iJ]||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/));
   if(!date)throw new Error(name+': could not read the workshop date.');
@@ -191,11 +204,11 @@ function parseReport(name,text){
     const ph=normPhone(r[iP]); if(ph)p.ph=ph;
     const t=parseFloat(r[iT]); if(!isNaN(t))p.t+=t;
   }
-  return {name,date,n,people:[...map.values()]};
+  return {name,date,session,n,people:[...map.values()]};
 }
 
 const esc=v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
-const rowOf=m=>{const r=['there','91',m.ph,'TRUE','TRUE',m.cert,m.notes,m.date,'be10X',FAQ,'special bonus worth Rs. 1799.'];if(dropNotes)r.splice(NOTES_IDX,1);if(hasLink)r.push(m.link||'');return r};
+const rowOf=m=>{const r=['there','91',m.ph,'TRUE','TRUE',m.cert,m.notes,m.date,m.session||'','be10X',FAQ,'special bonus worth Rs. 1799.'];if(dropNotes)r.splice(NOTES_IDX,1);if(hasLink)r.push(m.link||'');return r};
 const enc=new TextEncoder();
 const kb=b=>b>=1048576?(b/1048576).toFixed(2)+' MB':(b/1024).toFixed(0)+' KB';
 const msg=(t,e)=>{const m=$('msg');m.textContent=t;m.className=e?'err':''};
@@ -246,7 +259,7 @@ function recompute(){
   const pr=getPriority();priMs=[];
   if(pr.length&&active.length){
     const b0=active[0];
-    priMs=pr.map(ph=>({ph,date:b0.reports[0].date,cert:b0.cert,notes:b0.notes,link:LINKS[b0.notes]||''}));
+    priMs=pr.map(ph=>({ph,date:b0.reports[0].date,session:b0.reports[0].session,cert:b0.cert,notes:b0.notes,link:LINKS[b0.notes]||''}));
     pr.forEach(ph=>seen.add(ph));
   }
   for(const b of batches){
@@ -259,7 +272,7 @@ function recompute(){
         if(!p.ph){nophone++;continue}
         if(seen.has(p.ph)){dup++;continue}
         seen.add(p.ph);b.ready++;
-        merged.push({ph:p.ph,date:rp.date,cert:b.cert,notes:b.notes,link:LINKS[b.notes]||''});
+        merged.push({ph:p.ph,date:rp.date,session:rp.session,cert:b.cert,notes:b.notes,link:LINKS[b.notes]||''});
       }
     }
   }
