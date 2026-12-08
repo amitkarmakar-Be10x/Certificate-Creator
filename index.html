@@ -116,23 +116,15 @@ const CERTS=[
  ['Exotic','https://verify.certx.in/submit/d868adf8-0cd9-4bc5-9374-32dad7ebc090'],
  ['Claude','https://verify.certx.in/submit/c6624c54-d7b8-4150-9c5d-568545c597d1']];
 const NOTES=[
- ['AI Tools Workshop (11th August)','https://link.be10x.in/be10X-AI-Tools-Workshop-Notes'],
- ['Students','https://link.be10x.in/be10X-Student-Workshop-Notes'],
- ['Business Owners','http://link.be10x.in/Notes-AI-For-Business-Owners'],
- ['Educators','https://link.be10x.in/AI-For-Educators-Notes'],
- ['Build Side Income Using AI (6th September)','https://link.be10x.in/Build-Side-Income-Using-AI-Notes'],
- ['Build Side Income Using AI (1st October)','https://link.be10x.in/be10X-AI-Side-Income-Notes'],
  ['AI Tools & Side Income (18 October)','https://link.be10x.in/AI-Tools-Claude-Side-Income-Notes'],
  ['AI Tools & Side Income (22 October)','https://link.be10x.in/be10X-AI-Tools-Claude-Side-Income-Notes'],
- ['AI Tools & Side Income (Common)','https://link.be10x.in/Build-Side-Income-Workshop-Notes'],
+ ['AI Tools & Side Income (Common)','https://link.be10x.in/AI-Tools-and-Side-Income-Workshop-Notes'],
  ['AI Career Guidance Notes (Students) - 4th November','https://link.be10x.in/AI-Career-Guidance-Workshop-Notes'],
  ['AI Tools Workshop (AIIA) - 29th November','https://link.be10x.in/AI-Tools-Claude-Workshop-AIIA-be10X-Notes'],
- ['Finance','https://link.be10x.in/AI-for-Finance-Notes'],
- ['Tech Professionals','https://link.be10x.in/AI-for-Tech-Professionals-Notes'],
  ['Unlocking Claude','https://link.be10x.in/Advance-AI-Tools-Claude-Notes'],
  ['No Notes','']];
 const FAQ='https://link.be10x.in/AI-Tools-Workshop-Post-WS-FAQs';
-const HEAD=['Name','CountryCode','Phone','AllowBroadcast','AllowSMS','certlink','notes','datetime','session','brname','faqdoc','bonus'];
+const HEAD=['Name','CountryCode','Phone','AllowBroadcast','AllowSMS','certlink','notes','datetime','session','brname','faqdoc','bonus','pg'];
 
 /* notes link -> extra "link" column value */
 const LINKS={
@@ -208,7 +200,7 @@ function parseReport(name,text){
 }
 
 const esc=v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
-const rowOf=m=>{const r=['there','91',m.ph,'TRUE','TRUE',m.cert,m.notes,m.date,m.session||'','be10X',FAQ,'special bonus worth Rs. 1799.'];if(dropNotes)r.splice(NOTES_IDX,1);if(hasLink)r.push(m.link||'');return r};
+const rowOf=m=>{const r=['there','91',m.ph,'TRUE','TRUE',m.cert,m.notes,m.date,m.session||'','be10X',FAQ,'special bonus worth Rs. 1799.','Tag @be10x while posting your certificate.'];if(dropNotes)r.splice(NOTES_IDX,1);if(hasLink)r.push(m.link||'');return r};
 const enc=new TextEncoder();
 const kb=b=>b>=1048576?(b/1048576).toFixed(2)+' MB':(b/1024).toFixed(0)+' KB';
 const msg=(t,e)=>{const m=$('msg');m.textContent=t;m.className=e?'err':''};
