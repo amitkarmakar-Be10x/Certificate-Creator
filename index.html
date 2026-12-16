@@ -30,6 +30,12 @@ select:focus,input:focus,button:focus-visible,.drop:focus-visible{outline:2px so
 .pi:focus{outline:2px solid var(--rune);outline-offset:2px}
 #priHint{margin-top:10px;font-size:13px;color:var(--steel)}
 #priHint.err{color:var(--blood)}
+.fmt{display:flex;gap:12px;flex-wrap:wrap}
+.fmt label{display:flex;align-items:center;gap:9px;margin:0;padding:11px 16px;border:1px solid rgba(45,255,156,.35);background:#08110e;color:var(--txt);cursor:pointer;font-size:15px;letter-spacing:.04em;flex:1;min-width:200px}
+.fmt label:hover{background:rgba(45,255,156,.1)}
+.fmt input{accent-color:#2dff9c;width:17px;height:17px;margin:0}
+.fmt label.on{border-color:var(--rune);background:rgba(45,255,156,.14);box-shadow:0 0 0 1px var(--rune) inset}
+.fmt small{display:block;color:var(--steel);font-size:12px;letter-spacing:0}
 .cb{position:relative}
 .cbl{position:absolute;left:0;right:0;top:calc(100% + 2px);max-height:260px;overflow-y:auto;background:#08110e;border:1px solid rgba(45,255,156,.55);z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.7)}
 .cbl div{padding:9px 10px;cursor:pointer;font-size:15px}
@@ -74,6 +80,14 @@ h3{margin:0 0 10px;font-size:16px;letter-spacing:.06em;font-weight:400;color:var
 <main>
   <h1>DOOM CERTIFICATE FORGE</h1>
   <p class="sub">Make a batch for each notes link, drop its Zoom reports inside, then download everything as one merged WATI file, split under 2 MB.</p>
+
+  <div class="panel">
+    <h3 style="margin-bottom:12px">Output format</h3>
+    <div class="fmt" role="radiogroup" aria-label="Output format">
+      <label class="on" id="fmtW"><input type="radio" name="fmt" value="wati" checked><span>WATI Output<small>Name, CountryCode, Phone, AllowBroadcast, AllowSMS ...</small></span></label>
+      <label id="fmtL"><input type="radio" name="fmt" value="lms"><span>LMS Output<small>name, country_code, number_without_country_code, phone_number, video ...</small></span></label>
+    </div>
+  </div>
 
   <div class="panel">
     <div class="row">
@@ -130,8 +144,11 @@ const HEAD=['Name','CountryCode','Phone','AllowBroadcast','AllowSMS','certlink',
 const LINKS={
  'https://link.be10x.in/be10X-AI-Tools-Claude-Side-Income-Notes':'https://link.be10x.in/wisprflow4'};
 let batches=[],uid=0,merged=[],parts=[],dropNotes=false,hasLink=false,priMs=[],priPhones=[''];
-const NOTES_IDX=HEAD.indexOf('notes');
-const curHead=()=>{const h=dropNotes?HEAD.filter((_,i)=>i!=NOTES_IDX):HEAD.slice();if(hasLink)h.push('link');return h};
+const HEAD_LMS=['name','country_code','number_without_country_code','phone_number','video','certlink','notes','datetime','session','brname','faqdoc','bonus','pg'];
+let fmt='wati';   // 'wati' | 'lms'
+const baseHead=()=>fmt=='lms'?HEAD_LMS:HEAD;
+const notesIdx=()=>baseHead().indexOf('notes');
+const curHead=()=>{const h=dropNotes?baseHead().filter((_,i)=>i!=notesIdx()):baseHead().slice();if(hasLink)h.push('link');return h};
 const newBatch=()=>({id:++uid,cert:CERTS[0][1],notes:NOTES[0][1],reports:[],ready:0});
 
 function parseCSV(t){
@@ -200,7 +217,15 @@ function parseReport(name,text){
 }
 
 const esc=v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
-const rowOf=m=>{const r=['there','91',m.ph,'TRUE','TRUE',m.cert,m.notes,m.date,m.session||'','be10X',FAQ,'special bonus worth Rs. 1799.','Tag @be10x while posting your certificate.'];if(dropNotes)r.splice(NOTES_IDX,1);if(hasLink)r.push(m.link||'');return r};
+const BONUS='special bonus worth Rs. 1799.',PG='Tag @be10x while posting your certificate.';
+const rowOf=m=>{
+  const ses=m.session||'';
+  const r=fmt=='lms'
+    ?['there','91',m.ph,m.ph,ses,m.cert,m.notes,m.date,ses,'be10X',FAQ,BONUS,PG]
+    :['there','91',m.ph,'TRUE','TRUE',m.cert,m.notes,m.date,ses,'be10X',FAQ,BONUS,PG];
+  if(dropNotes)r.splice(notesIdx(),1);
+  if(hasLink)r.push(m.link||'');
+  return r};
 const enc=new TextEncoder();
 const kb=b=>b>=1048576?(b/1048576).toFixed(2)+' MB':(b/1024).toFixed(0)+' KB';
 const msg=(t,e)=>{const m=$('msg');m.textContent=t;m.className=e?'err':''};
@@ -281,7 +306,8 @@ function recompute(){
   }
   flush();
   const base=fileBase(active);
-  parts.forEach((p,i)=>p.name=parts.length>1?`${base}_part${i+1}.csv`:`${base}.csv`);
+  const pre=fmt=='lms'?'lms_':'';
+  parts.forEach((p,i)=>p.name=parts.length>1?`${pre}${base}_part${i+1}.csv`:`${pre}${base}.csv`);
   return {people,short,nophone,dup,reps};
 }
 
@@ -384,7 +410,8 @@ function update(){
    `<div class="st bad"><span>${s.dup}</span><em>Duplicate phone</em></div>`;
   $('tbl').innerHTML='<tr>'+curHead().map(h=>`<th>${h}</th>`).join('')+'</tr>'+
     priMs.concat(merged).slice(0,8).map(m=>'<tr>'+rowOf(m).map(c=>`<td title="${c}">${c}</td>`).join('')+'</tr>').join('');
-  $('outT').textContent=parts.length>1?`Output files (split to stay under ${$('maxmb').value} MB)`:'Output file';
+  const FL=fmt=='lms'?'LMS':'WATI';
+  $('outT').textContent=(parts.length>1?`${FL} output files (split to stay under ${$('maxmb').value} MB)`:`${FL} output file`);
   const ol=$('outL');ol.innerHTML='';
   parts.forEach(p=>{
     const d=document.createElement('div');d.className='item';
@@ -392,7 +419,7 @@ function update(){
     const b=document.createElement('button');b.className='mini';b.textContent='Download';
     b.onclick=()=>save(p);d.appendChild(b);ol.appendChild(d);
   });
-  $('dlAll').textContent=parts.length>1?`DOWNLOAD ALL ${parts.length} FILES`:'DOWNLOAD WATI FILE';
+  $('dlAll').textContent=parts.length>1?`DOWNLOAD ALL ${parts.length} ${FL} FILES`:`DOWNLOAD ${FL} FILE`;
   $('dlAll').disabled=!merged.length;
   msg(merged.length?'':'No attendee passed the filters.',!merged.length);
 }
@@ -424,6 +451,11 @@ function load(b,files){
 }
 $('addB').onclick=()=>{batches.push(newBatch());renderBatches();update()};
 ['min','maxmb'].forEach(i=>$(i).oninput=update);renderPri();
+document.querySelectorAll('input[name=fmt]').forEach(r=>r.onchange=()=>{
+  fmt=document.querySelector('input[name=fmt]:checked').value;
+  $('fmtW').classList.toggle('on',fmt=='wati');$('fmtL').classList.toggle('on',fmt=='lms');
+  update();
+});
 batches.push(newBatch());renderBatches();update();
 
 /* =================== LIGHTWEIGHT CANVAS ENGINE ===================
